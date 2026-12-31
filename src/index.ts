@@ -1,5 +1,5 @@
 /**
- * pi-working-timer: replaces pi's "Working" spinner with a status line that shows the
+ * pi-turn-status: replaces pi's "Working" spinner with a status line that shows the
  * current phase and the time elapsed in the turn and in the current phase, for example:
  *
  *   ⠸ Thinking 2.1s (turn 2.1s)
@@ -15,7 +15,7 @@ import { type Component, type TUI, Text } from "@earendil-works/pi-tui";
 import { formatStatus } from "./format.js";
 import { createTurnStatus, type TurnSnapshot } from "./status.js";
 
-const WIDGET_KEY = "pi-working-timer";
+const WIDGET_KEY = "pi-turn-status";
 const TICK_MS = 100;
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 

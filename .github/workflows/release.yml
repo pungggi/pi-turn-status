@@ -65,7 +65,7 @@ jobs:
             export NPM_CONFIG_USERCONFIG="${RUNNER_TEMP}/.npmrc"
           else
             echo "Auth mode: OIDC trusted publishing"
-            echo "  repository: pungggi/pi-working-timer"
+            echo "  repository: pungggi/pi-turn-status"
             echo "  workflow:   release.yml"
             unset NODE_AUTH_TOKEN || true
             unset NPM_TOKEN || true

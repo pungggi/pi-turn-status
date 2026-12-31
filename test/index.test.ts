@@ -149,7 +149,7 @@ describe("createWorkingTimer", () => {
 		const { timer, renders, line } = startedTimer();
 		const { calls, ctx } = fakeContext();
 		timer.agentEnd(ctx);
-		expect(calls).toEqual([{ method: "setWidget", args: ["pi-working-timer", undefined] }]);
+		expect(calls).toEqual([{ method: "setWidget", args: ["pi-turn-status", undefined] }]);
 		renders.mockClear();
 		vi.advanceTimersByTime(1_000);
 		expect(renders).not.toHaveBeenCalled();

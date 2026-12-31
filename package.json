@@ -1,5 +1,5 @@
 {
-  "name": "pi-working-timer",
+  "name": "pi-turn-status",
   "version": "0.1.0",
   "description": "Replaces pi's working spinner with a status line that shows the current phase (thinking, streaming, running a tool) and the time elapsed in the turn and in the current phase.",
   "keywords": [
@@ -25,11 +25,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/pungggi/pi-working-timer.git"
+    "url": "git+https://github.com/pungggi/pi-turn-status.git"
   },
-  "homepage": "https://github.com/pungggi/pi-working-timer#readme",
+  "homepage": "https://github.com/pungggi/pi-turn-status#readme",
   "bugs": {
-    "url": "https://github.com/pungggi/pi-working-timer/issues"
+    "url": "https://github.com/pungggi/pi-turn-status/issues"
   },
   "engines": {
     "node": ">=20.0.0"

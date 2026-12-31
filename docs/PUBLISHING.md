@@ -1,9 +1,9 @@
-# Publishing `pi-working-timer`
+# Publishing `pi-turn-status`
 
 Tag-driven CI publish with npm provenance. Follow the release recipe in the repository root `AGENTS.md`.
 
 ```bash
-cd ~/source/pi/packages/pi-working-timer
+cd ~/source/pi/packages/pi-turn-status
 # work on a feature branch, tests + typecheck green
 git checkout -b feat/<short>
 npm test && npm run typecheck
@@ -24,7 +24,7 @@ npm Trusted Publishing cannot create a new package. The very first publish is ma
 1. Temporarily drop the `prepublishOnly` script in `package.json`, then `npm publish --access public` (no `--provenance`).
 2. On npmjs.com, open the package, **Settings, Trusted Publisher**, and add:
    - **Organization or user:** `pungggi`
-   - **Repository:** `pi-working-timer`
+   - **Repository:** `pi-turn-status`
    - **Workflow filename:** `release.yml`
 3. Restore `prepublishOnly`, commit. Every later publish is CI-only via OIDC.
 

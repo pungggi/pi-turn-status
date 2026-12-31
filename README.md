@@ -1,4 +1,4 @@
-# pi-working-timer
+# pi-turn-status
 
 A pi extension that replaces the built-in `Working` spinner with a status line. The line shows **what pi is doing** and **how long it has been doing it**.
 
@@ -26,14 +26,14 @@ Times are truncated, never rounded up. Below ten seconds the line shows tenths, 
 ## Install
 
 ```bash
-pi install npm:pi-working-timer
+pi install npm:pi-turn-status
 ```
 
 Or from a local checkout, in `~/.pi/agent/settings.json`:
 
 ```json
 {
-  "packages": ["C:/Users/Alessandro/source/pi/packages/pi-working-timer"]
+  "packages": ["C:/Users/Alessandro/source/pi/packages/pi-turn-status"]
 }
 ```
 
