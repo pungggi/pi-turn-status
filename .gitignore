@@ -6,10 +6,7 @@ dist/
 .DS_Store
 Thumbs.db
 
-# pi per-package runtime caches (config lives in .pi/edgee.json, which is tracked)
-.pi/ghost-autocomplete/
-.pi/remote-pi/
-
-# local pi settings (machine-specific)
-.pi/settings.json
-.pi/schedule.json
+# pi per-package state: runtime caches, scratch notes, machine-specific settings.
+# Nothing under .pi/ is tracked here. Ignoring the whole folder keeps `git add -A`
+# in the release recipe from committing it.
+.pi/
