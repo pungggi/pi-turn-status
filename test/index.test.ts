@@ -225,4 +225,15 @@ describe("createWorkingTimer", () => {
 		line.render(80);
 		expect(bare.painted.map((entry) => entry.color)).toEqual(["accent", "muted"]);
 	});
+
+	it("defaults to thinking level off without a level source, like pi does", () => {
+		vi.useFakeTimers();
+		const recorded = recordingTheme();
+		const timer = createWorkingTimer(() => 0);
+		const { ctx, widget } = fakeContext("tui", recorded.theme);
+		timer.turnStart(ctx);
+		(widget() as StatusLine).render(80);
+		expect(recorded.painted.map((entry) => entry.color)).toEqual(["thinking:off", "thinking:off"]);
+		vi.useRealTimers();
+	});
 });
