@@ -9,8 +9,9 @@
  * The line is a widget above the editor, driven by a pure state machine (src/status.ts)
  * and a 100 ms timer that only asks the TUI to re-render. Pi's own loader row is hidden.
  *
- * Spinner and text take the color of the editor border, which pi picks by thinking level.
- * The color alone shows the mode, like the border does.
+ * Spinner and text take the color of the editor border, which pi picks by thinking level,
+ * while the model works (`Thinking`, `Streaming`). The color alone shows the mode, like the
+ * border does. A running tool keeps the neutral look: the thinking level says nothing about it.
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -64,8 +65,11 @@ export class StatusLine implements Component {
 		const snapshot = this.getStatus();
 		const theme = this.theme;
 		if (!snapshot || !theme) return [];
-		// The same call pi makes for the editor border, so the line and the border never disagree.
-		const paint = theme.getThinkingBorderColor?.(this.getThinkingLevel());
+		// Only the phases that wait on the model take the thinking color, with the same call pi makes
+		// for the editor border, so the line and the border never disagree. A running tool is pi's own
+		// work and keeps the neutral look. So does a theme without the method.
+		const paint =
+			snapshot.phase === "tool" ? undefined : theme.getThinkingBorderColor?.(this.getThinkingLevel());
 		const spinner = paint
 			? paint(SPINNER_FRAMES[this.frame])
 			: theme.fg("accent", SPINNER_FRAMES[this.frame]);

@@ -219,6 +219,33 @@ describe("createWorkingTimer", () => {
 		expect(painted.map((entry) => entry.color)).toEqual(["thinking:xhigh", "thinking:xhigh"]);
 	});
 
+	it("colors the streaming phase too", () => {
+		const { timer, line, painted } = startedTimer({ thinkingLevel: () => "high" });
+		timer.messageUpdate({ role: "assistant", content: [{ type: "text" }] });
+		line.render(80);
+		expect(painted.map((entry) => entry.color)).toEqual(["thinking:high", "thinking:high"]);
+		expect(painted[1].text).toBe("Streaming 0.0s (turn 0.0s)");
+	});
+
+	it("keeps the neutral look while a tool runs, with the thinking color before and after", () => {
+		const { timer, line, painted } = startedTimer({ thinkingLevel: () => "max" });
+		line.render(80);
+		expect(painted.map((entry) => entry.color)).toEqual(["thinking:max", "thinking:max"]);
+
+		timer.toolStart("call-1", "bash", undefined);
+		painted.length = 0;
+		line.render(80);
+		expect(painted).toEqual([
+			{ color: "accent", text: expect.stringMatching(/^[\u2800-\u28FF]$/u) },
+			{ color: "muted", text: "Running bash 0.0s (turn 0.0s)" },
+		]);
+
+		timer.toolEnd("call-1", undefined);
+		painted.length = 0;
+		line.render(80);
+		expect(painted.map((entry) => entry.color)).toEqual(["thinking:max", "thinking:max"]);
+	});
+
 	it("keeps the previous look on a theme without thinking colors", () => {
 		const bare = recordingTheme({ thinkingColor: false });
 		const { line } = startedTimer({ theme: bare.theme, thinkingLevel: () => "high" });
