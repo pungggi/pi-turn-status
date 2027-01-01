@@ -238,7 +238,8 @@ export function createWorkingTimer(
 		},
 		agentEnd() {
 			// No re-render on purpose. pi usually settles at once, and a "Finishing" flash for one
-			// frame helps nobody. The next tick shows the phase if pi is still busy.
+			// frame helps nobody. The timer keeps running until `agentSettled`, so the next tick,
+			// 100 ms at most, shows the new phase if pi is still busy.
 			status.runEnded(now());
 		},
 		agentSettled(ctx) {
