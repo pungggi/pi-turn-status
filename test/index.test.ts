@@ -9,7 +9,7 @@ type WidgetFactory = (tui: TUI, theme: StatusTheme) => Component;
  * A theme that returns every text unchanged and records the color it was asked for.
  * Plain text keeps `Text`'s padding honest, so `statusText` can still cut the spinner off.
  */
-function recordingTheme(options: { thinkingColor?: boolean } = {}) {
+function recordingTheme(options: { thinkingColor?: boolean; style?: boolean } = {}) {
 	const painted: { color: string; text: string }[] = [];
 	const theme: StatusTheme = {
 		fg(color, text) {
@@ -17,10 +17,16 @@ function recordingTheme(options: { thinkingColor?: boolean } = {}) {
 			return text;
 		},
 	};
-	// A theme without the method stands in for an older pi.
+	// Themes without a method stand in for an older pi.
 	if (options.thinkingColor !== false) {
 		theme.getThinkingBorderColor = (level) => (text) => {
 			painted.push({ color: `thinking:${level}`, text });
+			return text;
+		};
+	}
+	if (options.style !== false) {
+		theme.style = (text, { dim }) => {
+			painted.push({ color: dim ? "faint" : "plain", text });
 			return text;
 		};
 	}
@@ -219,12 +225,26 @@ describe("createWorkingTimer", () => {
 		expect(painted.map((entry) => entry.color)).toEqual(["thinking:xhigh", "thinking:xhigh"]);
 	});
 
-	it("colors the streaming phase too", () => {
+	it("shows the streaming phase in the thinking color, made faint", () => {
 		const { timer, line, painted } = startedTimer({ thinkingLevel: () => "high" });
 		timer.messageUpdate({ role: "assistant", content: [{ type: "text" }] });
 		line.render(80);
-		expect(painted.map((entry) => entry.color)).toEqual(["thinking:high", "thinking:high"]);
-		expect(painted[1].text).toBe("Streaming 0.0s (turn 0.0s)");
+		expect(painted.map((entry) => entry.color)).toEqual([
+			"thinking:high",
+			"faint",
+			"thinking:high",
+			"faint",
+		]);
+		expect(painted[3].text).toBe("Streaming 0.0s (turn 0.0s)");
+	});
+
+	it("shows streaming at full strength on a theme without style", () => {
+		const bare = recordingTheme({ style: false });
+		const { timer, line } = startedTimer({ theme: bare.theme, thinkingLevel: () => "high" });
+		timer.messageUpdate({ role: "assistant", content: [{ type: "text" }] });
+		line.render(80);
+		expect(bare.painted.map((entry) => entry.color)).toEqual(["thinking:high", "thinking:high"]);
+		expect(statusText(line)).toBe("Streaming 0.0s (turn 0.0s)");
 	});
 
 	it("keeps the neutral look while a tool runs, with the thinking color before and after", () => {

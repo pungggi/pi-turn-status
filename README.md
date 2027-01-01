@@ -20,7 +20,8 @@ This extension splits the status into phases and adds a clock. You see at a glan
 - **Phase time**: how long the current phase has lasted. Restarts on every phase change.
 - **Turn time**: how long the whole turn has lasted, across all phases and tool calls.
 - **Parallel tools**: `Running grep +1` means two tools run at once.
-- **Color**: while the model works (`Thinking`, `Streaming`), spinner and text take the color of the editor border, which pi picks by thinking level. The color alone tells the mode, for example gray for `off` and red for `max` in the dark theme. A running tool keeps the neutral look.
+- **Color**: while the model works, spinner and text take the color of the editor border, which pi picks by thinking level. For example gray for `off` and red for `max` in the dark theme.
+- **Strength**: `Thinking` shows the color at full strength, `Streaming` faint, because the answer is already on screen. A running tool keeps the neutral look: accent spinner, muted text.
 
 Times are truncated, never rounded up. Below ten seconds the line shows tenths, so `0.7s` never appears at `0.75s`.
 
@@ -47,7 +48,8 @@ Then restart pi or run `/reload`.
 - **A pure state machine** (`src/status.ts`) maps pi's agent events to phases. It has no dependency on pi or the terminal, so it is fully unit-tested.
 - **A 100 ms timer** only asks the TUI to re-render. The durations are computed at render time from an injectable clock.
 - **The thinking-level color** comes from the theme, with the same call pi makes for the editor border (`getThinkingBorderColor`). It is used in the two phases that wait on the model. A running tool keeps the accent spinner and muted text, because the thinking level says nothing about a tool. The level is read on every render, so the line follows `/model`, the thinking keybinding and other extensions that change the level.
-- **Older pi without that theme method** gets the previous look: an accent spinner and muted text.
+- **Faint streaming** uses the terminal attribute `dim` (SGR 2), the same one pi uses for faint theme tokens. The terminal blends the color toward the background.
+- **Older pi without those theme methods** gets the previous look: an accent spinner and muted text. Without `style`, streaming looks like thinking.
 
 Nested tool calls (for example from a `codemode` script) are ignored. They are shown inside their parent's row by pi itself.
 
@@ -56,6 +58,7 @@ Nested tool calls (for example from a `codemode` script) are ignored. They are s
 - **`Thinking` means "pi waits for the model"**, not "the model is computing". A hung request and a long deliberation look the same. The extension cannot see network activity.
 - **TUI mode only**. In RPC, JSON and print mode the extension does nothing.
 - **Light themes show thinking `off` faintly**. The `off` color of the light theme is a light gray, made for a border, and the status text inherits it. In the dark theme the same level stays readable.
+- **A terminal without faint text** shows `Streaming` like `Thinking`. Both then have the same color.
 
 ## Development
 
