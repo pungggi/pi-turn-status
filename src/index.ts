@@ -8,6 +8,9 @@
  *
  * The line is a widget above the editor, driven by a pure state machine (src/status.ts)
  * and a 100 ms timer that only asks the TUI to re-render. Pi's own loader row is hidden.
+ *
+ * Spinner and text take the color of the editor border, which pi picks by thinking level.
+ * The color alone shows the mode, like the border does.
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -19,9 +22,14 @@ const WIDGET_KEY = "pi-turn-status";
 const TICK_MS = 100;
 const SPINNER_FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-/** The two `Theme` methods this extension uses; keeps tests free of pi's theme. */
+/** The `Theme` methods this extension uses; keeps tests free of pi's theme. */
 export interface StatusTheme {
 	fg(color: "accent" | "muted", text: string): string;
+	/**
+	 * The color of the editor border for a thinking level. Optional: a theme without it
+	 * (older pi) gets the previous look, an accent spinner and muted text.
+	 */
+	getThinkingBorderColor?(level: string): (text: string) => string;
 }
 
 /** The status line as a TUI component; re-rendered on every tick while a turn runs. */
@@ -32,6 +40,7 @@ export class StatusLine implements Component {
 	constructor(
 		private readonly getStatus: () => TurnSnapshot | undefined,
 		private readonly requestRender: () => void,
+		private readonly getThinkingLevel: () => string,
 	) {}
 
 	setTheme(theme: StatusTheme): void {
@@ -48,13 +57,19 @@ export class StatusLine implements Component {
 		this.requestRender();
 	}
 
-	// The snapshot is read on every render, never cached: after `agent_end` the state machine is
-	// idle and the line must go blank at once, even if no further tick follows.
+	// The snapshot and the thinking level are read on every render, never cached: after `agent_end`
+	// the state machine is idle and the line must go blank at once, even if no further tick follows.
+	// The level changes between ticks too, and the line has to match the editor border again then.
 	render(width: number): string[] {
 		const snapshot = this.getStatus();
-		if (!snapshot || !this.theme) return [];
-		const spinner = this.theme.fg("accent", SPINNER_FRAMES[this.frame]);
-		const text = this.theme.fg("muted", formatStatus(snapshot));
+		const theme = this.theme;
+		if (!snapshot || !theme) return [];
+		// The same call pi makes for the editor border, so the line and the border never disagree.
+		const paint = theme.getThinkingBorderColor?.(this.getThinkingLevel());
+		const spinner = paint
+			? paint(SPINNER_FRAMES[this.frame])
+			: theme.fg("accent", SPINNER_FRAMES[this.frame]);
+		const text = paint ? paint(formatStatus(snapshot)) : theme.fg("muted", formatStatus(snapshot));
 		return [...new Text(`${spinner} ${text}`, 1, 0).render(width)];
 	}
 }
@@ -95,12 +110,15 @@ function hasVisibleContent(message: AssistantUpdate): boolean {
 }
 
 /**
- * Builds the timer with an injectable clock. Exported so tests drive it with fake events;
- * the default export below is what pi loads.
+ * Builds the timer with an injectable clock and thinking-level source. Exported so tests
+ * drive it with fake events; the default export below is what pi loads.
  */
-export function createWorkingTimer(now: () => number = Date.now): WorkingTimer {
+export function createWorkingTimer(
+	now: () => number = Date.now,
+	getThinkingLevel: () => string = () => "off",
+): WorkingTimer {
 	const status = createTurnStatus();
-	const line = new StatusLine(() => status.snapshot(now()), () => tui?.requestRender());
+	const line = new StatusLine(() => status.snapshot(now()), () => tui?.requestRender(), getThinkingLevel);
 	let tui: TUI | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -171,7 +189,9 @@ export function createWorkingTimer(now: () => number = Date.now): WorkingTimer {
 }
 
 export default function (pi: ExtensionAPI): void {
-	const timer = createWorkingTimer();
+	// `pi.getThinkingLevel()` is the level pi paints the editor border with. Reading it on every
+	// render keeps the line in step through `/model`, the thinking keybinding and other extensions.
+	const timer = createWorkingTimer(Date.now, () => pi.getThinkingLevel());
 	pi.on("session_start", (_event, ctx) => timer.sessionStart(ctx));
 	pi.on("turn_start", (_event, ctx) => timer.turnStart(ctx));
 	pi.on("message_update", (event) => timer.messageUpdate(event.message));

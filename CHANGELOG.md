@@ -10,6 +10,13 @@ This file ships in the npm tarball on purpose: pi ≥ 1.5.0 reads it after an up
 
 - Nothing yet.
 
+## 0.2.0 - 2027-01-01
+
+### Changed
+
+- The spinner and the status text now use the thinking-level color of the editor border instead of accent and muted. The color alone shows the thinking mode, as the border does. The level is read on every render, so the line follows `/model` and the thinking keybinding.
+- A theme without `getThinkingBorderColor` (older pi) keeps the previous look: an accent spinner and muted text.
+
 ## 0.1.1 - 2026-12-31
 
 ### Changed

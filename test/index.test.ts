@@ -5,17 +5,37 @@ import { createWorkingTimer, type StatusLine, type StatusTheme } from "../src/in
 
 type WidgetFactory = (tui: TUI, theme: StatusTheme) => Component;
 
+/**
+ * A theme that returns every text unchanged and records the color it was asked for.
+ * Plain text keeps `Text`'s padding honest, so `statusText` can still cut the spinner off.
+ */
+function recordingTheme(options: { thinkingColor?: boolean } = {}) {
+	const painted: { color: string; text: string }[] = [];
+	const theme: StatusTheme = {
+		fg(color, text) {
+			painted.push({ color, text });
+			return text;
+		},
+	};
+	// A theme without the method stands in for an older pi.
+	if (options.thinkingColor !== false) {
+		theme.getThinkingBorderColor = (level) => (text) => {
+			painted.push({ color: `thinking:${level}`, text });
+			return text;
+		};
+	}
+	return { theme, painted };
+}
+
 /** Records what the extension tells pi's UI, and hands out the widget component when asked. */
-function fakeContext(mode: "tui" | "rpc" = "tui") {
+function fakeContext(mode: "tui" | "rpc" = "tui", theme: StatusTheme = recordingTheme().theme) {
 	const calls: { method: string; args: unknown[] }[] = [];
 	let widget: Component | undefined;
 	const ui = {
 		setWorkingVisible: (visible: boolean) => void calls.push({ method: "setWorkingVisible", args: [visible] }),
 		setWidget: (key: string, content: WidgetFactory | undefined) => {
 			calls.push({ method: "setWidget", args: [key, content] });
-			widget = content
-				? content({ requestRender: () => {} } as unknown as TUI, { fg: (_color, text: string) => text })
-				: undefined;
+			widget = content ? content({ requestRender: () => {} } as unknown as TUI, theme) : undefined;
 		},
 	} as unknown as ExtensionUIContext;
 	const ctx = { mode, ui } as unknown as ExtensionContext;
@@ -36,12 +56,16 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-/** A timer whose clock is the fake timer's clock, its widget and a render spy, after the turn has started. */
-function startedTimer() {
+/**
+ * A timer whose clock is the fake timer's clock, its widget and a render spy, after the turn has started.
+ * `painted` is the color log of the default recording theme.
+ */
+function startedTimer(options: { theme?: StatusTheme; thinkingLevel?: () => string } = {}) {
 	vi.useFakeTimers();
 	const clock = { now: 0 };
-	const timer = createWorkingTimer(() => clock.now);
-	const { ctx, widget } = fakeContext();
+	const timer = createWorkingTimer(() => clock.now, options.thinkingLevel);
+	const recorded = recordingTheme();
+	const { ctx, widget } = fakeContext("tui", options.theme ?? recorded.theme);
 	timer.sessionStart(ctx);
 	timer.turnStart(ctx);
 	const line = widget() as StatusLine;
@@ -52,7 +76,7 @@ function startedTimer() {
 		clock.now += ms;
 		vi.advanceTimersByTime(ms);
 	};
-	return { clock, timer, line, renders, elapse, status: () => statusText(line) };
+	return { clock, timer, line, renders, elapse, status: () => statusText(line), painted: recorded.painted };
 }
 
 describe("createWorkingTimer", () => {
@@ -174,5 +198,42 @@ describe("createWorkingTimer", () => {
 		clock.now += 15_000;
 		timer.turnStart(ctx);
 		expect(statusText(line)).toBe("Thinking 0.0s (turn 0.0s)");
+	});
+
+	it("colors spinner and text like the editor border of the thinking level", () => {
+		const { line, painted } = startedTimer({ thinkingLevel: () => "max" });
+		line.render(80);
+		expect(painted).toEqual([
+			{ color: "thinking:max", text: expect.stringMatching(/^[\u2800-\u28FF]$/u) },
+			{ color: "thinking:max", text: "Thinking 0.0s (turn 0.0s)" },
+		]);
+	});
+
+	it("follows a thinking level change on the next render", () => {
+		let level = "low";
+		const { line, painted } = startedTimer({ thinkingLevel: () => level });
+		line.render(80);
+		painted.length = 0;
+		level = "xhigh";
+		line.render(80);
+		expect(painted.map((entry) => entry.color)).toEqual(["thinking:xhigh", "thinking:xhigh"]);
+	});
+
+	it("keeps the previous look on a theme without thinking colors", () => {
+		const bare = recordingTheme({ thinkingColor: false });
+		const { line } = startedTimer({ theme: bare.theme, thinkingLevel: () => "high" });
+		line.render(80);
+		expect(bare.painted.map((entry) => entry.color)).toEqual(["accent", "muted"]);
+	});
+
+	it("defaults to thinking level off without a level source, like pi does", () => {
+		vi.useFakeTimers();
+		const recorded = recordingTheme();
+		const timer = createWorkingTimer(() => 0);
+		const { ctx, widget } = fakeContext("tui", recorded.theme);
+		timer.turnStart(ctx);
+		(widget() as StatusLine).render(80);
+		expect(recorded.painted.map((entry) => entry.color)).toEqual(["thinking:off", "thinking:off"]);
+		vi.useRealTimers();
 	});
 });
