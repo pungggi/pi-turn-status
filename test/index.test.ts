@@ -99,7 +99,10 @@ describe("createWorkingTimer", () => {
 		const { calls, ctx } = fakeContext("rpc");
 		timer.sessionStart(ctx);
 		timer.turnStart(ctx);
-		timer.agentEnd(ctx);
+		timer.compactionStart();
+		timer.compactionEnd();
+		timer.agentEnd();
+		timer.agentSettled(ctx);
 		expect(calls).toEqual([]);
 	});
 
@@ -175,15 +178,112 @@ describe("createWorkingTimer", () => {
 		expect(status()).toBe("Thinking 0.0s (turn 1.0s)");
 	});
 
-	it("removes the widget and stops the timer on agent end", () => {
-		const { timer, renders, line } = startedTimer();
+	it("keeps the line and the timer after agent end, until pi settles", () => {
+		const { timer, renders, line, elapse, status } = startedTimer();
+		timer.agentEnd();
+		// pi may still retry, compact or run extension hooks, so the clock keeps running.
+		renders.mockClear();
+		elapse(300);
+		expect(renders).toHaveBeenCalled();
+		expect(status()).toBe("Finishing 0.3s (turn 0.3s)");
+
 		const { calls, ctx } = fakeContext();
-		timer.agentEnd(ctx);
+		timer.agentSettled(ctx);
 		expect(calls).toEqual([{ method: "setWidget", args: ["pi-turn-status", undefined] }]);
 		renders.mockClear();
 		vi.advanceTimersByTime(1_000);
 		expect(renders).not.toHaveBeenCalled();
 		expect(line.render(80)).toEqual([]);
+	});
+
+	it("does not ask for a re-render on agent end, to avoid a one-frame flash", () => {
+		const { timer, renders } = startedTimer();
+		renders.mockClear();
+		timer.agentEnd();
+		expect(renders).not.toHaveBeenCalled();
+	});
+
+	it("shows retrying after a failed run, then thinking again on the same clock", () => {
+		const { timer, renders, elapse, status } = startedTimer();
+		elapse(4_000);
+		timer.messageEnd({ role: "assistant", content: [], stopReason: "error" });
+		timer.agentEnd();
+		// pi gets a moment to settle. A run that retries stays unfinished instead.
+		elapse(100);
+		expect(status()).toBe("Finishing 0.1s (turn 4.1s)");
+		elapse(400);
+		expect(status()).toBe("Retrying 0.5s (turn 4.5s)");
+
+		// pi starts the next attempt. The time since the prompt is not lost.
+		const { ctx } = fakeContext();
+		renders.mockClear();
+		timer.turnStart(ctx);
+		expect(renders).toHaveBeenCalled();
+		expect(status()).toBe("Thinking 0.0s (turn 4.5s)");
+	});
+
+	it("never shows retrying after a clean run", () => {
+		const { timer, elapse, status } = startedTimer();
+		timer.messageEnd({ role: "assistant", content: [], stopReason: "stop" });
+		timer.agentEnd();
+		elapse(5_000);
+		expect(status()).toBe("Finishing 5.0s (turn 5.0s)");
+	});
+
+	it("ignores the end of messages that are not assistant messages", () => {
+		const { timer, elapse, status } = startedTimer();
+		timer.messageEnd({ role: "user", content: [], stopReason: "error" });
+		timer.messageEnd(undefined);
+		timer.agentEnd();
+		elapse(5_000);
+		expect(status()).toBe("Finishing 5.0s (turn 5.0s)");
+	});
+
+	it("shows compacting between its events and returns to the phase before", () => {
+		const { timer, elapse, status } = startedTimer();
+		elapse(2_000);
+		timer.compactionStart();
+		expect(status()).toBe("Compacting 0.0s (turn 2.0s)");
+		elapse(1_000);
+		expect(status()).toBe("Compacting 1.0s (turn 3.0s)");
+		timer.compactionEnd();
+		// The thinking clock ran on under the compaction.
+		expect(status()).toBe("Thinking 3.0s (turn 3.0s)");
+	});
+
+	it("shows a failed run as retrying again after an overflow compaction", () => {
+		const { timer, elapse, status } = startedTimer();
+		timer.messageEnd({ role: "assistant", content: [], stopReason: "error" });
+		timer.agentEnd();
+		timer.compactionStart();
+		elapse(3_000);
+		expect(status()).toBe("Compacting 3.0s (turn 3.0s)");
+		timer.compactionEnd();
+		expect(status()).toBe("Retrying 3.0s (turn 3.0s)");
+	});
+
+	it("ignores compaction while no run is active", () => {
+		const timer = createWorkingTimer(() => 0);
+		const { calls, ctx, widget } = fakeContext();
+		timer.sessionStart(ctx);
+		timer.compactionStart();
+		timer.compactionEnd();
+		vi.useFakeTimers();
+		vi.advanceTimersByTime(1_000);
+		expect(widget()).toBeUndefined();
+		expect(timer.line.render(80)).toEqual([]);
+		expect(calls).toEqual([{ method: "setWorkingVisible", args: [false] }]);
+	});
+
+	it("keeps the turn clock across the steps of one run", () => {
+		const { timer, elapse, status } = startedTimer();
+		elapse(5_000);
+		timer.toolStart("call-1", "bash", undefined);
+		timer.toolEnd("call-1", undefined);
+		// pi sends `turn_start` for every LLM response, here for the step after the tool call.
+		const { ctx } = fakeContext();
+		timer.turnStart(ctx);
+		expect(status()).toBe("Thinking 0.0s (turn 5.0s)");
 	});
 
 	it("does not touch the UI on shutdown; it only stops the timer", () => {
@@ -195,12 +295,13 @@ describe("createWorkingTimer", () => {
 		expect(line.render(80)).toEqual([]);
 	});
 
-	it("starts a fresh turn clock after agent end", () => {
+	it("starts a fresh turn clock after pi settles", () => {
 		const { clock, timer, line, elapse } = startedTimer();
 		const { ctx } = fakeContext();
 		elapse(5_000);
-		timer.agentEnd(ctx);
-		// Fifteen idle seconds pass before the next turn; they must not count towards it.
+		timer.agentEnd();
+		timer.agentSettled(ctx);
+		// Fifteen idle seconds pass before the next prompt; they must not count towards it.
 		clock.now += 15_000;
 		timer.turnStart(ctx);
 		expect(statusText(line)).toBe("Thinking 0.0s (turn 0.0s)");
@@ -282,5 +383,33 @@ describe("createWorkingTimer", () => {
 		(widget() as StatusLine).render(80);
 		expect(recorded.painted.map((entry) => entry.color)).toEqual(["thinking:off", "thinking:off"]);
 		vi.useRealTimers();
+	});
+
+	it("shows retrying in the warning color", () => {
+		const { timer, line, painted, elapse } = startedTimer({ thinkingLevel: () => "max" });
+		timer.messageEnd({ role: "assistant", content: [], stopReason: "error" });
+		timer.agentEnd();
+		elapse(600);
+		painted.length = 0;
+		line.render(80);
+		expect(painted).toEqual([
+			{ color: "warning", text: expect.stringMatching(/^[\u2800-\u28FF]$/u) },
+			{ color: "warning", text: "Retrying 0.6s (turn 0.6s)" },
+		]);
+	});
+
+	it("keeps the neutral look for compacting and finishing", () => {
+		const { timer, line, painted } = startedTimer({ thinkingLevel: () => "max" });
+		timer.compactionStart();
+		painted.length = 0;
+		line.render(80);
+		expect(painted.map((entry) => entry.color)).toEqual(["accent", "muted"]);
+
+		timer.compactionEnd();
+		timer.agentEnd();
+		painted.length = 0;
+		line.render(80);
+		expect(painted.map((entry) => entry.color)).toEqual(["accent", "muted"]);
+		expect(painted[1].text).toBe("Finishing 0.0s (turn 0.0s)");
 	});
 });

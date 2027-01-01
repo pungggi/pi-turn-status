@@ -55,4 +55,16 @@ describe("formatStatus", () => {
 	it("falls back to the bare phase label without a tool name", () => {
 		expect(formatStatus(snapshot({ phase: "tool", toolName: undefined }))).toBe("Running 0.0s (turn 0.0s)");
 	});
+
+	it("names the phases around the reply", () => {
+		expect(formatStatus(snapshot({ phase: "compacting", phaseMs: 5_000, turnMs: 62_000 }))).toBe(
+			"Compacting 5.0s (turn 1m 2s)",
+		);
+		expect(formatStatus(snapshot({ phase: "retrying", phaseMs: 1_000, turnMs: 45_000 }))).toBe(
+			"Retrying 1.0s (turn 45s)",
+		);
+		expect(formatStatus(snapshot({ phase: "settling", phaseMs: 300, turnMs: 12_000 }))).toBe(
+			"Finishing 0.3s (turn 12s)",
+		);
+	});
 });
