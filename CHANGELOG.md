@@ -10,6 +10,25 @@ This file ships in the npm tarball on purpose: pi ≥ 1.5.0 reads it after an up
 
 - Nothing yet.
 
+## 0.3.0 - 2027-01-01
+
+### Added
+
+- Three more phases: `Compacting` while pi summarizes the context, `Retrying` while a failed request waits for the next attempt, and `Finishing` after the reply while pi settles.
+- `Retrying` shows spinner and text in the warning color of the theme.
+
+### Changed
+
+- The line stays up until pi settles. Before, it went away at the end of the reply, and retries, compactions and slow extension hooks looked like idle time.
+
+### Fixed
+
+- The turn time restarted at every LLM response of a run. It now covers the whole run since the prompt, including tool calls, retries and compactions.
+
+### Limitations
+
+- pi sends no event for a retry. A failed run that is not settled after half a second counts as one. pi's own retry and compaction lines stay visible above this one.
+
 ## 0.2.2 - 2027-01-01
 
 ### Changed

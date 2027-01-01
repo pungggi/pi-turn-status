@@ -11,6 +11,9 @@ const PHASE_LABEL: Record<TurnSnapshot["phase"], string> = {
 	thinking: "Thinking",
 	streaming: "Streaming",
 	tool: "Running",
+	retrying: "Retrying",
+	compacting: "Compacting",
+	settling: "Finishing",
 };
 
 /** `750` -> `"0.7s"`, `59_400` -> `"59s"`, `61_000` -> `"1m 1s"`, `3_661_000` -> `"1h 1m"`. Truncates, never rounds up. */
