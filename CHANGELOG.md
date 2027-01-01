@@ -10,6 +10,12 @@ This file ships in the npm tarball on purpose: pi ≥ 1.5.0 reads it after an up
 
 - Nothing yet.
 
+## 0.2.2 - 2027-01-01
+
+### Changed
+
+- `Streaming` shows the thinking color faint, `Thinking` keeps it at full strength. The answer is already on screen while streaming, so the line steps back. A terminal without faint text shows both alike.
+
 ## 0.2.1 - 2027-01-01
 
 ### Fixed

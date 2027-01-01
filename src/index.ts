@@ -10,8 +10,9 @@
  * and a 100 ms timer that only asks the TUI to re-render. Pi's own loader row is hidden.
  *
  * Spinner and text take the color of the editor border, which pi picks by thinking level,
- * while the model works (`Thinking`, `Streaming`). The color alone shows the mode, like the
- * border does. A running tool keeps the neutral look: the thinking level says nothing about it.
+ * while the model works. `Thinking` shows it at full strength, `Streaming` faint, because the
+ * answer is already on screen. A running tool keeps the neutral look: the thinking level says
+ * nothing about it.
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -31,6 +32,8 @@ export interface StatusTheme {
 	 * (older pi) gets the previous look, an accent spinner and muted text.
 	 */
 	getThinkingBorderColor?(level: string): (text: string) => string;
+	/** Wraps text in a text attribute, here `dim` (faint). Optional, like the thinking color. */
+	style?(text: string, options: { dim: boolean }): string;
 }
 
 /** The status line as a TUI component; re-rendered on every tick while a turn runs. */
@@ -68,12 +71,18 @@ export class StatusLine implements Component {
 		// Only the phases that wait on the model take the thinking color, with the same call pi makes
 		// for the editor border, so the line and the border never disagree. A running tool is pi's own
 		// work and keeps the neutral look. So does a theme without the method.
-		const paint =
+		const thinking =
 			snapshot.phase === "tool" ? undefined : theme.getThinkingBorderColor?.(this.getThinkingLevel());
-		const spinner = paint
-			? paint(SPINNER_FRAMES[this.frame])
-			: theme.fg("accent", SPINNER_FRAMES[this.frame]);
-		const text = paint ? paint(formatStatus(snapshot)) : theme.fg("muted", formatStatus(snapshot));
+		/** The neutral look is an accent spinner and muted text. */
+		const paint = (text: string, neutral: "accent" | "muted"): string => {
+			if (!thinking) return theme.fg(neutral, text);
+			const colored = thinking(text);
+			// Streaming shows the thinking color made faint: the answer is already on screen, so the
+			// line steps back. A theme without `style` shows it at full strength.
+			return snapshot.phase === "streaming" ? (theme.style?.(colored, { dim: true }) ?? colored) : colored;
+		};
+		const spinner = paint(SPINNER_FRAMES[this.frame], "accent");
+		const text = paint(formatStatus(snapshot), "muted");
 		return [...new Text(`${spinner} ${text}`, 1, 0).render(width)];
 	}
 }
