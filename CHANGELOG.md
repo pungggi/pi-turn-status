@@ -10,6 +10,12 @@ This file ships in the npm tarball on purpose: pi ≥ 1.5.0 reads it after an up
 
 - Nothing yet.
 
+## 0.2.1 - 2027-01-01
+
+### Fixed
+
+- Only `Thinking` and `Streaming` take the thinking-level color. `Running <tool>` keeps the neutral look from before 0.2.0 (accent spinner, muted text), because the thinking level says nothing about a tool.
+
 ## 0.2.0 - 2027-01-01
 
 ### Changed

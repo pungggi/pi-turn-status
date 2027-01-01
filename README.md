@@ -20,7 +20,7 @@ This extension splits the status into phases and adds a clock. You see at a glan
 - **Phase time**: how long the current phase has lasted. Restarts on every phase change.
 - **Turn time**: how long the whole turn has lasted, across all phases and tool calls.
 - **Parallel tools**: `Running grep +1` means two tools run at once.
-- **Color**: spinner and text take the color of the editor border, which pi picks by thinking level. The color alone tells the mode, for example gray for `off` and red for `max` in the dark theme.
+- **Color**: while the model works (`Thinking`, `Streaming`), spinner and text take the color of the editor border, which pi picks by thinking level. The color alone tells the mode, for example gray for `off` and red for `max` in the dark theme. A running tool keeps the neutral look.
 
 Times are truncated, never rounded up. Below ten seconds the line shows tenths, so `0.7s` never appears at `0.75s`.
 
@@ -46,7 +46,7 @@ Then restart pi or run `/reload`.
 - **A widget above the editor** replaces it. The widget is a single `Text` line.
 - **A pure state machine** (`src/status.ts`) maps pi's agent events to phases. It has no dependency on pi or the terminal, so it is fully unit-tested.
 - **A 100 ms timer** only asks the TUI to re-render. The durations are computed at render time from an injectable clock.
-- **The thinking-level color** comes from the theme, with the same call pi makes for the editor border (`getThinkingBorderColor`). The level is read on every render, so the line follows `/model`, the thinking keybinding and other extensions that change the level.
+- **The thinking-level color** comes from the theme, with the same call pi makes for the editor border (`getThinkingBorderColor`). It is used in the two phases that wait on the model. A running tool keeps the accent spinner and muted text, because the thinking level says nothing about a tool. The level is read on every render, so the line follows `/model`, the thinking keybinding and other extensions that change the level.
 - **Older pi without that theme method** gets the previous look: an accent spinner and muted text.
 
 Nested tool calls (for example from a `codemode` script) are ignored. They are shown inside their parent's row by pi itself.

@@ -1,6 +1,6 @@
 {
   "name": "pi-turn-status",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Replaces pi's working spinner with a status line that shows the current phase (thinking, streaming, running a tool) and the time elapsed in the turn and in the current phase.",
   "keywords": [
     "pi-package",
